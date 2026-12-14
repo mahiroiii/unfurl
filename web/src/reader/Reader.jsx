@@ -178,13 +178,18 @@ export default function Reader({
 
   // ---------------------------------------------------------------- progress
 
+  // The newest record this reader has saved, handed to the shelf on close.
+  const saved = useRef(null);
+
   const flush = useCallback(() => {
     clearTimeout(saveTimer.current);
     saveTimer.current = 0;
     const patch = pending.current;
     pending.current = null;
     if (!patch) return Promise.resolve(null);
-    return updateBook(book.id, patch).catch(() => null);
+    return updateBook(book.id, patch)
+      .then((record) => (saved.current = record || saved.current))
+      .catch(() => null);
   }, [book.id]);
 
   const locate = useCallback(
@@ -213,7 +218,8 @@ export default function Reader({
 
   useEffect(
     () => () => {
-      flush().then((record) => record && onRecordRef.current?.(record));
+      // Progress saved while reading has not reached the shelf yet.
+      flush().then(() => saved.current && onRecordRef.current?.(saved.current));
     },
     [flush]
   );
@@ -523,7 +529,10 @@ export default function Reader({
         percentage: loc.percentage,
       },
     }).catch(() => null);
-    if (record) onRecordRef.current?.(record);
+    if (record) {
+      saved.current = record;
+      onRecordRef.current?.(record);
+    }
     return true;
   }, [book.id]);
 
