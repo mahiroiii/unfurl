@@ -2,7 +2,7 @@
 
 卷舒（Unfurl）的界面、原生外壳、图标和大部分逻辑是本项目自己写的，但**阅读引擎来自 Koodo Reader**（<https://github.com/koodo-reader/koodo-reader>，许可为 AGPL-3.0），另有几样资源也取自 Koodo Reader。
 
-按 AGPL-3.0 的规定，只要分发的应用包含下面第一部分的内容，整个应用就要以 AGPL-3.0 发布，并向用户提供完整源代码。
+按 AGPL-3.0 的规定，只要分发的应用包含下面第一部分的内容，整个应用就要以 AGPL-3.0 发布，并向用户提供完整源代码。因此本项目整体以 AGPL-3.0 发布，许可证全文见根目录的 [LICENSE](LICENSE)。
 
 ## 一、来自 Koodo Reader（AGPL-3.0）
 

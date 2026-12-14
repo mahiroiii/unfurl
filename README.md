@@ -7,7 +7,7 @@
 - 仿真翻页；
 - 可调的阅读样式。
 
-阅读引擎来自 Koodo Reader（AGPL-3.0），详见 [NOTICE.md](NOTICE.md)。
+本项目以 AGPL-3.0 许可发布，见 [LICENSE](LICENSE)。阅读引擎来自 Koodo Reader，详见 [NOTICE.md](NOTICE.md)。
 
 ## 目录
 
@@ -15,6 +15,7 @@
 unfurl/
 ├── build.sh          构建 APK，输出 dist/Unfurl.apk
 ├── NOTICE.md         代码来源与许可，列出哪些部分来自 Koodo Reader
+├── LICENSE           许可证全文（AGPL-3.0）
 ├── tsconfig.json     让 esbuild 以严格模式打包本项目的代码
 ├── android/          原生外壳：WebView、系统栏、亮度、翻页动画
 │   ├── AndroidManifest.xml
