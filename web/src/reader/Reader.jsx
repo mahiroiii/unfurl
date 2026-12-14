@@ -244,6 +244,7 @@ export default function Reader({
           key: book.id,
           onLocation: (next) => alive() && locate(next),
           onGesture: (event) => alive() && gesture.current(event),
+          onChapters: (next) => alive() && setChapters(next),
         }
       );
       if (!alive()) {

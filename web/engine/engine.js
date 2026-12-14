@@ -368,9 +368,11 @@ async function openBook(file, originalFormat, saved, options) {
   else await rendition.renderTo(area);
   await loadFonts(rendition, options.fonts);
   if (!fixed) await rendition.setStyle(bookCss(style, options.key, format));
-  const chapters = rendition
-    .flatChapter(rendition.getChapter())
-    .map((item) => ({ ...item, level: item.level || 0 }));
+  const listChapters = () =>
+    rendition
+      .flatChapter(rendition.getChapter())
+      .map((item) => ({ ...item, level: item.level || 0 }));
+  let chapters = listChapters();
 
   async function update() {
     const position = rendition.getPosition() || {};
@@ -409,9 +411,33 @@ async function openBook(file, originalFormat, saved, options) {
   });
   bindAll(rendition, options.onGesture);
   await update();
+
+  // From Koodo Reader's viewer: the engine first lays out only part of a TXT
+  // book, so once the first page is up, parse the whole file and publish the
+  // full chapter list. The partial list already numbers chapters as the full
+  // one does (earlier ones are placeholders), so an index stays valid. Books
+  // without chapter headings ("Chapter 0") come out whole. Everything else
+  // waits for the parse.
+  let parsing = null;
+  if (format === "TXT" && chapters[0]?.label !== "Chapter 0") {
+    parsing = new Promise((resolve) => setTimeout(resolve, 1000))
+      .then(() => rendition.refreshContent())
+      .then(async () => {
+        chapters = listChapters();
+        options.onChapters?.(chapters);
+        await update();
+      })
+      .catch(() => {
+        // The part already laid out stays readable.
+      });
+  }
+
   return {
-    chapters,
+    get chapters() {
+      return chapters;
+    },
     async turn(step) {
+      await parsing;
       const before = await signature();
       await (step < 0 ? rendition.prev() : rendition.next());
       await update();
@@ -419,21 +445,25 @@ async function openBook(file, originalFormat, saved, options) {
       return (await signature()) !== before;
     },
     async jump(index) {
+      await parsing;
       const item = chapters[index];
       await rendition.goToChapter(item.index, item.href, item.label);
       await update();
     },
     async goToPercent(fraction) {
+      await parsing;
       await rendition.goToPercentage(fraction);
       await update();
     },
     async chapterStep(step) {
+      await parsing;
       await (step < 0 ? rendition.prevChapter() : rendition.nextChapter());
       await update();
     },
     async applyStyle(next) {
       applyFrame(next);
       if (fixed) return;
+      await parsing;
       if (next.fonts) options.fonts = next.fonts;
       const position = rendition.getPosition();
       await loadFonts(rendition, options.fonts);
