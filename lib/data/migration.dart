@@ -100,23 +100,29 @@ class Migration extends ChangeNotifier {
     );
   }
 
-  /// Erases the old library if everything in the new one is sound. Called on
-  /// launches after the one that moved it.
-  Future<void> cleanUp() async {
+  /// Whether the old library is still there and can go: everything that was
+  /// moved is read back and found whole. Asked on launches after the move.
+  Future<bool> canErase() async {
     final moved = library.moved;
-    if (moved == null || moved['cleaned'] == true) return;
+    if (moved == null || moved['cleaned'] == true) return false;
     final ids = [
       for (final book in library.books)
         if (book.added <= (moved['at'] as num? ?? 0)) book.id,
     ];
-    final damaged = await Native.instance.damagedBooks(ids);
-    if (damaged.isNotEmpty) {
+    try {
+      final damaged = await Native.instance.damagedBooks(ids);
+      if (damaged.isEmpty) return true;
       debugPrint('Keeping the old library: ${damaged.length} books differ');
-      return;
+    } on Exception catch (error) {
+      debugPrint('Keeping the old library: $error');
     }
+    return false;
+  }
+
+  Future<void> erase() async {
     final result = await _ask('erase');
     if (result['event'] != 'erased') return;
-    library.moved = {...moved, 'cleaned': true};
+    library.moved = {...?library.moved, 'cleaned': true};
     await library.flush();
   }
 

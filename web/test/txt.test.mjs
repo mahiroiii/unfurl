@@ -207,7 +207,7 @@ test("long chapters are laid out in pieces", () => {
     assert.equal(b.sections[i].start, b.sections[i - 1].end);
   const middle = b.text.indexOf("第2500行");
   assert.equal(b.headings[b.headingAt(middle)].title, "第一章 长");
-  assert.equal(b.engineBook().toc.length, 2);
+  assert.equal(b.engineBook().sections.length, b.sections.length);
 });
 
 test("positions saved by version 2.0", () => {
@@ -236,7 +236,6 @@ test("books without chapters and empty files", () => {
   const b = book("只有一段。\n又一段。");
   assert.equal(b.headings.length, 0);
   assert.equal(b.sections.length, 1);
-  assert.deepEqual(b.engineBook().toc, []);
   assert.equal(book("").sections.length, 1);
 });
 

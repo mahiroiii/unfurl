@@ -173,12 +173,11 @@ class _HomeState extends State<Home> with TickerProviderStateMixin, WidgetsBindi
       });
       _applyWindow();
     } else {
-      // The old library goes once the new one has proved sound.
-      try {
-        await widget.services.migration.cleanUp();
-      } on Object catch (error) {
-        debugPrint('Cleaning up: $error');
-      }
+      // The old library goes once the new one has proved sound; with a book
+      // open already, that can wait for another day.
+      final migration = widget.services.migration;
+      if (await migration.canErase() && mounted) await _engine.reserve(migration.erase);
+      if (!mounted) return;
     }
     await _engine.start();
     unawaited(_inspectPending());

@@ -521,9 +521,12 @@ export class TxtBook {
     return html.join("") || `<p data-o="${start}"></p>`;
   }
 
-  /** The book in the form Koodo Reader's engine parses a TXT file into. */
+  /**
+   * The book in the form Koodo Reader's engine parses a TXT file into. It gets
+   * no table of contents: chapters() has the one the app uses, and the engine
+   * would take very long over a few thousand entries.
+   */
   engineBook() {
-    const index = (href) => ({ index: parseInt(href.slice(5), 10) });
     return {
       getCover: () => "",
       sections: this.sections.map((section, i) => ({
@@ -533,22 +536,8 @@ export class TxtBook {
         unload: () => {},
         size: Math.max(1, section.end - section.start),
       })),
-      // The engine reads labels as HTML.
-      toc: this.sections.flatMap((section, i) =>
-        section.heads.length
-          ? [
-              {
-                label: escapeHtml(section.heads[section.heads.length - 1].title),
-                href: "title" + i,
-              },
-            ]
-          : []
-      ),
+      toc: [],
       rendition: { layout: "pre-paginated" },
-      resolveHref: index,
-      resolveHrefIndex: index,
-      splitTOCHref: (href) => [href, null],
-      getTOCFragment: (doc) => doc.documentElement,
     };
   }
 

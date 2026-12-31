@@ -111,6 +111,8 @@ class Engine extends ChangeNotifier {
   VoidCallback? onTap;
   void Function(int direction)? onEdge;
 
+  Future<void>? _starting;
+  Future<void>? _reserved;
   Completer<void>? _host;
   final Map<int, Completer<Object?>> _requests = {};
   int _count = 0;
@@ -119,11 +121,25 @@ class Engine extends ChangeNotifier {
   // -------------------------------------------------------------- messages
 
   /// Loads the page, if it is not there yet.
-  Future<void> start() {
-    if (_host case final host?) return host.future;
+  Future<void> start() => _starting ??= _start();
+
+  Future<void> _start() async {
+    await _reserved;
     final host = _host = Completer<void>();
     unawaited(Native.instance.engineLoad('reader.html'));
-    return host.future;
+    await host.future;
+  }
+
+  bool get started => _starting != null;
+
+  /// Lends the view the page lives in to [action], before the page is loaded.
+  /// A book opened meanwhile waits for it.
+  Future<void> reserve(Future<void> Function() action) {
+    if (started) return Future.value();
+    return _reserved = action()
+        .timeout(const Duration(seconds: 10))
+        .catchError((Object error) => debugPrint('Reserved view: $error'))
+        .whenComplete(() => _reserved = null);
   }
 
   void _onMessage(String text) {
@@ -203,6 +219,7 @@ class Engine extends ChangeNotifier {
   /// return to the same place.
   void _onLost() {
     _host = null;
+    _starting = null;
     for (final request in _requests.values) {
       request.completeError(StateError('The page was closed'));
     }
