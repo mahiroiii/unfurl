@@ -61,8 +61,18 @@ const novel = [
 test("automatic chapters", () => {
   const b = book(novel);
   assert.deepEqual(titles(b), ["第一章 雨", "第二章 晴"]);
-  assert.equal(b.sections.length, 3);
   assert.equal(squash(allText(b)), squash(novel));
+});
+
+test("a short opening shares the first chapter's page, a long one does not", () => {
+  const b = book(novel);
+  assert.equal(b.sections.length, 2);
+  assert.match(b.sectionHtml(0), /^<p data-o="0">书名<\/p><h1/);
+  assert.equal(b.headingAt(0), 0);
+  const long = book("　　很长的序言。".repeat(60) + "\n第一章 雨\n　　甲。\n第二章 晴\n　　乙。");
+  assert.equal(long.sections.length, 3);
+  assert.equal(long.headingAt(0), -1);
+  assert.equal(squash(allText(long)), squash(long.text));
 });
 
 test("set a line as a heading, then cancel it", () => {
@@ -89,7 +99,7 @@ test("cancel an automatic heading, then restore it by setting it again", () => {
 });
 
 test("a passage inside a paragraph splits it without losing text", () => {
-  const text = "开头。\n他说完 167、重逢 他推开门，走了进去。\n后来。";
+  const text = "　　开头的几段话。".repeat(40) + "\n他说完 167、重逢 他推开门，走了进去。\n后来。";
   const b = book(text);
   b.setMarks(b.withHeadings([at(b, " 167、重逢 ")]));
   assert.deepEqual(titles(b), ["167、重逢"]);

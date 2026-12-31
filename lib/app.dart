@@ -322,6 +322,8 @@ class _HomeState extends State<Home> with TickerProviderStateMixin, WidgetsBindi
       toasts.show(
         result.failed > 0
             ? Term.importFailed.text
+            : result.known > 1
+            ? Term.allKnown({'n': result.known})
             : result.known > 0
             ? Term.already.text
             : Term.unsupported.text,

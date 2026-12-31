@@ -141,7 +141,8 @@ final class EngineView extends FrameLayout implements PageTurnView.Listener {
         view.setVerticalScrollBarEnabled(false);
         view.setHorizontalScrollBarEnabled(false);
         WebView.setWebContentsDebuggingEnabled(
-                (activity.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0);
+                (activity.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0
+                        || activity.getPackageName().endsWith(".dev"));
         WebSettings settings = view.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);

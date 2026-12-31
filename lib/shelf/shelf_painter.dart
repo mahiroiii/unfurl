@@ -103,8 +103,7 @@ class ShelfPainter extends CustomPainter {
         }
         stand[i] = placed;
       }
-      // Far books first, the focused one last.
-      final order = stand.keys.toList()..sort((a, b) => (b - at).abs().compareTo((a - at).abs()));
+      final order = geometry.paintOrder(poses)..removeWhere((i) => !stand.containsKey(i));
       if (scene.reflection > 0 && q == 0) _paintReflection(canvas, order, stand, at);
       for (final i in order) {
         _paintShadow(canvas, stand[i]!, geometry.sizes[i]);

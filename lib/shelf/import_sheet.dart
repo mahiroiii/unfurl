@@ -119,17 +119,14 @@ class ImportSheet extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(22, 16, 22, 18),
           child: Row(
             children: [
-              Expanded(
-                child: PillButton(
-                  text: Term.chooseFiles.text,
-                  icon: Glyph.upload,
-                  kind: ButtonKind.plain,
-                  onTap: onPick,
-                ),
+              PillButton(
+                text: Term.chooseFiles.text,
+                icon: Glyph.upload,
+                kind: ButtonKind.plain,
+                onTap: onPick,
               ),
               const SizedBox(width: 10),
               Expanded(
-                flex: folders.isEmpty ? 1 : 2,
                 child: folders.isEmpty
                     ? PillButton(
                         text: Term.chooseFolder.text,

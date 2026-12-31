@@ -167,6 +167,64 @@ class ShelfGeometry {
     );
   }
 
+  /// The order to paint books in, so that each one covers what lies behind it.
+  /// Toward the edges the arc comes nearer to the viewer, so there the outer
+  /// book is in front of its neighbour.
+  List<int> paintOrder(Map<int, Pose> poses) {
+    final order = <int>[];
+    for (final i in poses.keys.toList()..sort()) {
+      final at = order.isEmpty ? -1 : order.indexOf(i - 1);
+      if (at < 0 || !_inFront(poses[i - 1]!, sizes[i - 1], poses[i]!, sizes[i])) {
+        order.add(i);
+      } else {
+        order.insert(at, i);
+      }
+    }
+    return order;
+  }
+
+  /// Whether book [a] hides book [b] where they overlap. Seen from above both
+  /// are rectangles, and some side of one of them separates the two: the one
+  /// on the viewer's side of that line is in front.
+  bool _inFront(Pose a, BookSize sizeA, Pose b, BookSize sizeB) {
+    double beyond(Pose from, double nx, double nz, double reach, double x, double z) =>
+        (x - from.x) * nx + (z - from.z) * nz - reach;
+    var best = double.negativeInfinity;
+    var front = false;
+    void trySides(Pose own, BookSize ownSize, Pose other, BookSize otherSize, bool ownIsA) {
+      final across = (cos(own.turn), -sin(own.turn));
+      final through = (sin(own.turn), cos(own.turn));
+      for (final ((nx, nz), reach) in [
+        (across, ownSize.width / 2),
+        ((-across.$1, -across.$2), ownSize.width / 2),
+        (through, ownSize.thickness / 2),
+        ((-through.$1, -through.$2), ownSize.thickness / 2),
+      ]) {
+        // How far the other book stays clear of this side.
+        var clear = double.infinity;
+        for (final (u, v) in const [(-1, -1), (-1, 1), (1, -1), (1, 1)]) {
+          final x =
+              other.x +
+              cos(other.turn) * u * otherSize.width / 2 +
+              sin(other.turn) * v * otherSize.thickness / 2;
+          final z =
+              other.z -
+              sin(other.turn) * u * otherSize.width / 2 +
+              cos(other.turn) * v * otherSize.thickness / 2;
+          clear = min(clear, beyond(own, nx, nz, reach, x, z));
+        }
+        if (clear <= best) continue;
+        best = clear;
+        final viewerBeyond = beyond(own, nx, nz, reach, centre, perspective) > 0;
+        front = viewerBeyond != ownIsA;
+      }
+    }
+
+    trySides(a, sizeA, b, sizeB, true);
+    trySides(b, sizeB, a, sizeA, false);
+    return front;
+  }
+
   /// Seen from above, nearer books would sink below the others: this lifts
   /// each one until its nearest bottom corner meets the same floor line.
   double standing(BookSize size, double z, double turn) {

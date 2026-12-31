@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -15,8 +17,7 @@ abstract final class _Covered {
     area == null ? _areas.remove(owner) : _areas[owner] = area;
     if (_pending) return;
     _pending = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _send());
-    WidgetsBinding.instance.ensureVisualUpdate();
+    scheduleMicrotask(_send);
   }
 
   static void _send() {

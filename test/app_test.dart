@@ -234,12 +234,7 @@ void main() {
       file('新书.epub', 5000, modified: 9),
       file('重复.txt', 7000), // A copy of a book on the shelf by another name.
     ];
-    device.contentsOf = {
-      '书0.txt': 'book0',
-      '书1.txt': 'other',
-      '新书.epub': 'new',
-      '重复.txt': 'book2',
-    };
+    device.contentsOf = {'书0.txt': 'book0', '书1.txt': 'other', '新书.epub': 'new', '重复.txt': 'book2'};
 
     await tester.tap(button(Term.importBooks));
     await settle(tester);

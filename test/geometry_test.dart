@@ -51,6 +51,57 @@ void main() {
     }
   });
 
+  test('books cover what is behind them wherever the shelf is', () {
+    // Looks along rays from the viewer: of the books a ray meets, the nearest
+    // has to be the one painted last.
+    double? hit(Pose pose, BookSize size, double dx, double dz) {
+      // The ray in the book's own axes.
+      (double, double) turned(double x, double z) => (
+        x * cos(pose.turn) - z * sin(pose.turn),
+        x * sin(pose.turn) + z * cos(pose.turn),
+      );
+      final (px, pz) = turned(geometry.centre - pose.x, perspective - pose.z);
+      final (qx, qz) = turned(dx, dz);
+      var near = 0.0;
+      var far = double.infinity;
+      for (final (p, q, reach) in [(px, qx, size.width / 2), (pz, qz, size.thickness / 2)]) {
+        if (q.abs() < 1e-9) {
+          if (p.abs() > reach) return null;
+          continue;
+        }
+        final a = (-reach - p) / q;
+        final b = (reach - p) / q;
+        near = max(near, min(a, b));
+        far = min(far, max(a, b));
+      }
+      return near < far ? near : null;
+    }
+
+    var overlaps = 0;
+    final wrong = <String>[];
+    for (var offset = 0.0; offset <= 23; offset += 0.05) {
+      final poses = geometry.poses(offset);
+      final order = geometry.paintOrder(poses);
+      expect(order.toSet(), poses.keys.toSet());
+      for (var x = -40.0; x < screen.width + 40; x += 3) {
+        final hits = <(double, int)>[
+          for (final i in order)
+            if (hit(poses[i]!, geometry.sizes[i], x - geometry.centre, -perspective)
+                case final distance?)
+              (distance, i),
+        ];
+        if (hits.length < 2) continue;
+        overlaps++;
+        final nearest = hits.reduce((a, b) => a.$1 <= b.$1 ? a : b).$2;
+        if (hits.last.$2 != nearest) {
+          wrong.add('at ${offset.toStringAsFixed(2)}, x $x: ${hits.last.$2} over $nearest');
+        }
+      }
+    }
+    expect(overlaps, greaterThan(1000));
+    expect(wrong, isEmpty, reason: '${wrong.length} of $overlaps');
+  });
+
   test('the focused book is centred and inside the screen', () {
     final pose = geometry.poses(5)[5]!;
     expect(pose.x, closeTo(geometry.centre, 1));

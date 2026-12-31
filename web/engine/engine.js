@@ -101,9 +101,17 @@ async function loadFont(rendition, style) {
 
 const boundDocs = new WeakSet();
 
-const hasSelection = (doc) => {
+const selected = (doc) => {
   const selection = doc.getSelection?.();
   return !!selection && !selection.isCollapsed && !!selection.toString().trim();
+};
+
+// Books lie in frames of their own, so a touch in the margin reaches another
+// document than the one that holds the selection.
+const selectable = new Set();
+const hasSelection = () => [...selectable].some(selected);
+const clearSelections = () => {
+  for (const doc of selectable) if (selected(doc)) doc.getSelection().removeAllRanges();
 };
 
 /** Translates a point inside a nested book frame to this window. */
@@ -141,7 +149,7 @@ function bindGestures(doc, emit) {
     (event) => {
       if (!start || event.pointerId !== start.id || start.drag) return;
       // After a long press the same finger goes on to extend the selection.
-      if (hasSelection(doc)) return;
+      if (hasSelection()) return;
       const dx = event.clientX - start.x;
       const dy = event.clientY - start.y;
       if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.25) {
@@ -165,7 +173,12 @@ function bindGestures(doc, emit) {
     }
     if (gesture.drag) return;
     if (Math.hypot(dx, dy) > 10 || performance.now() - gesture.time > 450) return;
-    if (hasSelection(doc)) return;
+    if (hasSelection()) {
+      // A tap beside the selection only puts it away. In the book itself the
+      // browser does that; in the margin it is up to us.
+      if (!selected(doc)) clearSelections();
+      return;
+    }
     if (event.target?.closest?.("a[href], button, input, textarea, select")) return;
     const point = toEngine(doc, event.clientX, event.clientY);
     emit({
@@ -225,13 +238,14 @@ function visibleBox(doc, range) {
 function bindSelection(doc, emit, describe) {
   if (!doc || selectionDocs.has(doc)) return;
   selectionDocs.add(doc);
+  selectable.add(doc);
   let timer = 0;
   let shown = false;
   let picked = "";
   const report = () => {
     timer = 0;
     const selection = doc.getSelection?.();
-    const text = hasSelection(doc) ? selection.toString() : "";
+    const text = selected(doc) ? selection.toString() : "";
     if (!text) {
       if (shown) emit({ type: "selection", text: "" });
       shown = false;
@@ -547,6 +561,9 @@ async function openText(data, saved, options) {
   rendition.parse = async () => {
     rendition.book = book.engineBook();
   };
+  // The engine would look through every paragraph after each turn to note the
+  // position, which update() below does in a few steps.
+  rendition.record = async () => {};
   await rendition.parse();
   const area = document.querySelector("#page-area");
   await rendition.renderTo(area);
@@ -615,7 +632,6 @@ async function openText(data, saved, options) {
     if (!box) return;
     if (scrolling) {
       area.scrollTo(0, Math.max(0, box.top - 4));
-      await rendition.record();
       return;
     }
     const doc = rendition.getDocument();

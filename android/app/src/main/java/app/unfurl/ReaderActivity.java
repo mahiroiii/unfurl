@@ -323,16 +323,6 @@ public final class ReaderActivity extends FlutterActivity implements EngineView.
         Boolean touch = call.argument("touch");
         if (touch != null) {
             pageTouch = touch;
-            // Screen readers should find the layer that is in use.
-            View flutter = findViewById(FLUTTER_VIEW_ID);
-            if (flutter != null) {
-                flutter.setImportantForAccessibility(touch
-                        ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-                        : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
-            }
-            engine.setImportantForAccessibility(touch
-                    ? View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
-                    : View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         }
         List<Double> rects = call.argument("covered");
         if (rects != null) {
@@ -342,6 +332,19 @@ public final class ReaderActivity extends FlutterActivity implements EngineView.
                         rects.get(i + 2).floatValue(), rects.get(i + 3).floatValue()));
             }
             covered = next;
+        }
+        if (touch != null || rects != null) {
+            // Screen readers should find the layer that is in use, or both
+            // while a toolbar or a message lies over the page.
+            View flutter = findViewById(FLUTTER_VIEW_ID);
+            if (flutter != null) {
+                flutter.setImportantForAccessibility(pageTouch && covered.isEmpty()
+                        ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                        : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+            }
+            engine.setImportantForAccessibility(pageTouch
+                    ? View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                    : View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         }
     }
 

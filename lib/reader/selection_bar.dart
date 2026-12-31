@@ -154,7 +154,8 @@ class _SelectionBarState extends State<SelectionBar> with SingleTickerProviderSt
       onTap: onTap,
       child: Opacity(
         opacity: onTap == null ? 0.38 : 1,
-        child: Padding(
+        child: Container(
+          height: _height,
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(
             children: [

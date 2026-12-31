@@ -190,9 +190,7 @@ class Importer extends ChangeNotifier {
         failed++;
       }
     }
-    found = [
-      ...found.where((candidate) => library[_seen[_key(candidate.file)]] == null),
-    ];
+    found = [...found.where((candidate) => library[_seen[_key(candidate.file)]] == null)];
     importing = false;
     _save();
     notifyListeners();

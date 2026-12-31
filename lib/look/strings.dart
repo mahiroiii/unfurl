@@ -56,6 +56,7 @@ enum Term {
   removedBefore('曾移除', '曾移除', 'Removed before'),
   folderGone('读不到这个文件夹', '讀不到這個資料夾', 'This folder cannot be read'),
   already('书架中已有这本书', '書架中已有這本書', 'Already in your library'),
+  allKnown('这 {n} 本都已在书架上', '這 {n} 本都已在書架上', 'All {n} are already on the shelf'),
   unsupported('不支持的文件格式', '不支援的檔案格式', 'Unsupported file format'),
   importFailed('导入失败', '匯入失敗', 'Import failed'),
   error('出错了', '出錯了', 'Something went wrong'),

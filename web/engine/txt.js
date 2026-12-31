@@ -192,6 +192,8 @@ export function shapeOf(line) {
 
 const MAX_TITLE = 100;
 const MAX_TITLE_LINES = 3;
+// A title and an author's name before the first chapter share its first page.
+const SHORT_OPENING = 160;
 // Longer sections are laid out in pieces.
 const PIECE_CHARS = 26000;
 const PIECE_LINES = 700;
@@ -445,13 +447,15 @@ export class TxtBook {
       }
     };
     const opening = headings.length ? headings[0].from : text.length;
-    if (!headings.length || !isBlank(text.slice(0, opening))) push(0, opening, []);
+    const before = tidy(text.slice(0, Math.min(opening, SHORT_OPENING * 4)));
+    const short = headings.length > 0 && opening <= SHORT_OPENING * 4 && before.length <= SHORT_OPENING;
+    if (!short) push(0, opening, []);
     for (let i = 0; i < headings.length; ) {
       let next = i + 1;
       while (next < headings.length && !this.hasTextBetween(headings[next - 1], headings[next]))
         next++;
       const end = next < headings.length ? headings[next].from : text.length;
-      push(headings[i].from, end, headings.slice(i, next));
+      push(i === 0 && short ? 0 : headings[i].from, end, headings.slice(i, next));
       i = next;
     }
     this.sections = sections;
@@ -484,6 +488,7 @@ export class TxtBook {
         low = middle + 1;
       } else high = middle - 1;
     }
+    if (found < 0 && headings.length && headings[0].section === 0) found = 0;
     // "第一卷" and "第一章" on one page: the chapter is the current one.
     while (
       found >= 0 &&
@@ -496,18 +501,23 @@ export class TxtBook {
 
   sectionHtml(index) {
     const { start, end, body, heads } = this.sections[index];
-    const html = heads.map(
-      (heading) =>
+    const html = [];
+    const paragraphs = (from, to) => {
+      for (let line = this.lineAt(from); this.starts[line] < to; line++) {
+        const first = Math.max(this.starts[line], from);
+        const last = Math.min(this.ends[line], to);
+        if (first >= last) continue;
+        const text = this.text.slice(first, last);
+        if (!isBlank(text)) html.push(`<p data-o="${first}">${escapeHtml(text)}</p>`);
+      }
+    };
+    // Only the first section starts with text of its own before the heading.
+    if (heads.length && index === 0) paragraphs(start, heads[0].from);
+    for (const heading of heads)
+      html.push(
         `<h1 data-o="${heading.start}" data-h="${this.headings.indexOf(heading)}">${escapeHtml(heading.title)}</h1>`
-    );
-    let line = this.lineAt(heads.length ? body : start);
-    for (; line < this.starts.length && this.starts[line] < end; line++) {
-      const from = Math.max(this.starts[line], body);
-      const to = Math.min(this.ends[line], end);
-      if (from >= to) continue;
-      const text = this.text.slice(from, to);
-      if (!isBlank(text)) html.push(`<p data-o="${from}">${escapeHtml(text)}</p>`);
-    }
+      );
+    paragraphs(body, end);
     return html.join("") || `<p data-o="${start}"></p>`;
   }
 
