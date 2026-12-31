@@ -1,5 +1,5 @@
 import { build } from "esbuild";
-import { access, cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { access, cp, mkdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -30,83 +30,29 @@ for (const name of ["kookit-css", "7z-wasm", "libunrar", "pdfjs", "caj2pdf-rust"
   });
 }
 
-// Koodo Reader's translations of the strings this app shares with it. The
-// app's own strings (locales/*.json) go on top.
-const sharedKeys = [
-  "Back",
-  "Cancel",
-  "Save",
-  "Close",
-  "Confirm",
-  "Delete",
-  "Details",
-  "More",
-  "Author",
-  "Publisher",
-  "Format",
-  "Progress",
-  "Added on",
-  "Content",
-  "Font size",
-  "Line height",
-  "Letter spacing",
-  "Paragraph spacing",
-  "Margin",
-  "Brightness",
-  "Justify",
-  "Bold",
-  "Default",
-  "Theme",
-  "Appearance",
-  "Sort",
-  "Search",
-  "Loading",
-  "Next chapter",
-  "Previous chapter",
-  "Page turning animation",
-  "None",
-  "Overlay",
-  "Unsupported file format",
-  "Failed to import",
-  "Error happened",
-];
-const koodoLocales = path.join(koodo, "src/assets/locales");
-const resources = {};
-for (const file of await readdir(koodoLocales)) {
-  if (!file.endsWith(".json")) continue;
-  const values = JSON.parse(await readFile(path.join(koodoLocales, file), "utf8"));
-  resources[file.slice(0, -5)] = {
-    translation: Object.fromEntries(
-      sharedKeys.filter((key) => values[key]).map((key) => [key, values[key]])
-    ),
-  };
-}
 // ----------------------------------------------------- end of Koodo Reader
 
-for (const file of await readdir("locales")) {
-  if (!file.endsWith(".json")) continue;
-  const language = file.slice(0, -5);
-  const values = JSON.parse(await readFile(path.join("locales", file), "utf8"));
-  resources[language] = {
-    translation: { ...resources[language]?.translation, ...values },
-  };
-}
-await writeFile(path.join(dist, "languages.json"), JSON.stringify(resources));
-await cp("index.html", path.join(dist, "index.html"));
+// The reading engine is Koodo Reader's, so the app ships its licence (AGPL-3.0)
+// and the list of what it takes from Koodo Reader and other projects.
+await cp(path.join(koodo, "LICENSE"), path.join(dist, "LICENSE.txt"));
+await cp("../NOTICE.md", path.join(dist, "NOTICE.md"));
+for (const name of ["reader.html", "host.css", "migrate.html"])
+  await cp(path.join("host", name), path.join(dist, name));
 await cp("engine/engine.html", path.join(dist, "engine.html"));
 
 try {
   await build({
-    entryPoints: { app: "src/main.jsx", engine: "engine/engine.js" },
+    entryPoints: {
+      host: "host/host.js",
+      migrate: "host/migrate.js",
+      engine: "engine/engine.js",
+    },
     bundle: true,
     minify: true,
     outdir: dist,
     external: ["/lib/pdfjs/pdf.mjs"],
     format: "iife",
     target: "chrome100",
-    jsx: "automatic",
-    loader: { ".woff2": "file", ".woff": "file" },
-    assetNames: "assets/[name]-[hash]",
     nodePaths: [path.join(here, "node_modules")],
     // Imports of "koodo-reader/…" are the Koodo Reader files in `koodo`.
     alias: { "koodo-reader": koodo },

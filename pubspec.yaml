@@ -1,0 +1,30 @@
+name: unfurl
+description: An offline e-book reader for Android.
+publish_to: 'none'
+version: 3.0.0+3
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  shaders:
+    - shaders/paper.frag
+    - shaders/clouds.frag
+    - shaders/hills.frag
+    - shaders/stars.frag
+    - shaders/aurora.frag
+    - shaders/glow.frag
+  fonts:
+    - family: Unfurl Serif
+      fonts:
+        - asset: assets/fonts/UnfurlSerif.ttf
+          weight: 600

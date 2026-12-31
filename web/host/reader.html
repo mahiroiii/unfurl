@@ -1,0 +1,19 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'"
+    />
+    <title>Unfurl</title>
+    <link rel="stylesheet" href="/host.css" />
+    <script src="/host.js" defer></script>
+  </head>
+  <body>
+    <div id="book"></div>
+    <div class="strip" id="above" aria-hidden="true"><span id="chapter"></span><span id="clock"></span></div>
+    <div class="strip" id="below" aria-hidden="true"><span id="page"></span><span id="percent"></span></div>
+  </body>
+</html>

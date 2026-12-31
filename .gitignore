@@ -1,3 +1,14 @@
 /web/node_modules/
 /web/dist/
 /dist/
+/build/
+.dart_tool/
+.flutter-plugins-dependencies
+*.iml
+.idea/
+
+/android/.gradle/
+/android/local.properties
+/android/key.properties
+/android/app/src/main/java/io/
+.cxx/
