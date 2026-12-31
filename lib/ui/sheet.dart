@@ -31,7 +31,7 @@ class Sheet extends StatefulWidget {
   /// How dark the scrim gets.
   final double dim;
 
-  /// At most this fraction of the screen's height.
+  /// At most this fraction of the screen's height, unless it is a low one.
   final double maxHeight;
   final String? label;
 
@@ -143,9 +143,12 @@ class _SheetState extends State<Sheet> with SingleTickerProviderStateMixin {
       child: Container(
         key: _panel,
         width: _vertical ? double.infinity : (screen.width * 0.86).clamp(0, 400).toDouble(),
-        constraints: BoxConstraints(
-          maxHeight: _vertical ? screen.height * widget.maxHeight : double.infinity,
-        ),
+        constraints: _vertical
+            ? BoxConstraints(
+                maxWidth: 560,
+                maxHeight: screen.height * (screen.height < 520 ? 0.92 : widget.maxHeight),
+              )
+            : null,
         padding: _vertical
             ? EdgeInsets.only(bottom: keyboard > 0 ? keyboard : insets.bottom)
             : EdgeInsets.only(top: insets.top, bottom: insets.bottom, left: insets.left),
@@ -172,7 +175,6 @@ class _SheetState extends State<Sheet> with SingleTickerProviderStateMixin {
                 ),
               ),
             Flexible(
-              flex: _vertical ? 1 : 1,
               fit: _vertical ? FlexFit.loose : FlexFit.tight,
               child: NotificationListener<ScrollNotification>(
                 onNotification: _onScroll,
@@ -210,17 +212,24 @@ class _SheetState extends State<Sheet> with SingleTickerProviderStateMixin {
                 ),
               ),
             ),
-            Align(
-              alignment: _vertical ? Alignment.bottomCenter : Alignment.centerLeft,
-              child: AnimatedBuilder(
-                animation: _open,
-                builder: (context, child) => FractionalTranslation(
-                  translation: _vertical
-                      ? Offset(0, 1 - _open.value.clamp(-0.05, 1.0))
-                      : Offset(_open.value.clamp(-0.05, 1.0) - 1, 0),
-                  child: child,
+            Padding(
+              // Held sideways, the cutout and the buttons are at the sides.
+              padding: EdgeInsets.only(
+                left: _vertical ? insets.left : 0,
+                right: _vertical ? insets.right : 0,
+              ),
+              child: Align(
+                alignment: _vertical ? Alignment.bottomCenter : Alignment.centerLeft,
+                child: AnimatedBuilder(
+                  animation: _open,
+                  builder: (context, child) => FractionalTranslation(
+                    translation: _vertical
+                        ? Offset(0, 1 - _open.value.clamp(-0.05, 1.0))
+                        : Offset(_open.value.clamp(-0.05, 1.0) - 1, 0),
+                    child: child,
+                  ),
+                  child: panel,
                 ),
-                child: panel,
               ),
             ),
           ],

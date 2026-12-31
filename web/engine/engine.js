@@ -10,6 +10,7 @@ import * as Kookit from "koodo-reader/src/assets/lib/kookit.min.js";
 import { convertCajToPdf } from "koodo-reader/src/utils/file/cajUtil.ts";
 import { readWebArchive } from "./mhtml.js";
 import { TxtBook } from "./txt.js";
+import { bindPull, Flow, glide, inMotion, watchScrolling } from "./scroll.js";
 import "./engine.css";
 
 // ------------------------------------------------------------------ styling
@@ -82,8 +83,22 @@ function applyFrame(style) {
   root.setProperty("--page-fg", style.fg);
   root.setProperty("--pad-top", style.padTop + "px");
   root.setProperty("--pad-bottom", style.padBottom + "px");
-  root.setProperty("--pad-x", style.padX + "px");
+  root.setProperty("--pad-left", style.padLeft + "px");
+  root.setProperty("--pad-right", style.padRight + "px");
   document.documentElement.classList.toggle("dark", !!style.dark);
+}
+
+/** The part of the frame that holds the text, set up to scroll if it has to. */
+function pageArea(style, scrolls) {
+  const area = document.querySelector("#page-area");
+  document.documentElement.classList.toggle("scrolls", scrolls);
+  // The engine takes the width of the area for that of the text, but a
+  // scrolling one reaches across the margins as well.
+  if (scrolls)
+    Object.defineProperty(area, "clientWidth", {
+      get: () => window.innerWidth - style.padLeft - style.padRight,
+    });
+  return area;
 }
 
 // Follows Koodo Reader's font loading in src/utils/reader/styleUtil.ts. Only
@@ -139,7 +154,8 @@ function bindGestures(doc, emit) {
         x: event.clientX,
         y: event.clientY,
         time: performance.now(),
-        drag: "",
+        // A touch on moving text is there to stop it.
+        drag: inMotion() ? "stop" : "",
       };
     },
     { passive: true }
@@ -193,11 +209,17 @@ function bindGestures(doc, emit) {
 }
 
 function bindAll(rendition, emit, describe) {
-  const bind = (doc) => {
+  const scrolls = document.documentElement.classList.contains("scrolls");
+  const gestures = (doc) => {
     bindGestures(doc, emit);
+    if (scrolls)
+      bindPull(doc, document.querySelector("#page-area"), (dir) => emit({ type: "pull", dir }));
+  };
+  const bind = (doc) => {
+    gestures(doc);
     bindSelection(doc, emit, describe);
   };
-  bindGestures(document, emit);
+  gestures(document);
   for (const doc of rendition?.getAllDocuments?.() || []) bind(doc);
   for (const frame of document.querySelectorAll("iframe")) {
     try {
@@ -214,21 +236,26 @@ const selectionDocs = new WeakSet();
 
 /** The part of a range that is on screen, as a box in this window. */
 function visibleBox(doc, range) {
-  const { clientWidth: width, clientHeight: height } = doc.documentElement;
+  const { x, y } = toEngine(doc, 0, 0);
+  const view = document.querySelector("#page-area").getBoundingClientRect();
   const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
   for (const rect of Array.from(range.getClientRects()).slice(0, 400)) {
-    if (!rect.width || rect.right <= 0 || rect.left >= width) continue;
-    if (rect.bottom <= 0 || rect.top >= height) continue;
-    box.left = Math.min(box.left, Math.max(0, rect.left));
-    box.top = Math.min(box.top, rect.top);
-    box.right = Math.max(box.right, Math.min(width, rect.right));
-    box.bottom = Math.max(box.bottom, rect.bottom);
+    const left = Math.max(view.left, x + rect.left);
+    const top = Math.max(view.top, y + rect.top);
+    const right = Math.min(view.right, x + rect.right);
+    const bottom = Math.min(view.bottom, y + rect.bottom);
+    if (right <= left || bottom <= top) continue;
+    box.left = Math.min(box.left, left);
+    box.top = Math.min(box.top, top);
+    box.right = Math.max(box.right, right);
+    box.bottom = Math.max(box.bottom, bottom);
   }
-  if (box.left === Infinity) return null;
-  const from = toEngine(doc, box.left, box.top);
-  const to = toEngine(doc, box.right, box.bottom);
-  return { left: from.x, top: from.y, right: to.x, bottom: to.y };
+  return box.left === Infinity ? null : box;
 }
+
+// Reports the selection of each document anew, once the text has moved.
+const reports = new Set();
+const reportSelections = () => reports.forEach((report) => report());
 
 /**
  * Reports selected text and where it is. `describe` adds what the book knows
@@ -246,22 +273,24 @@ function bindSelection(doc, emit, describe) {
     timer = 0;
     const selection = doc.getSelection?.();
     const text = selected(doc) ? selection.toString() : "";
-    if (!text) {
+    const range = text ? selection.getRangeAt(0) : null;
+    const box = range && visibleBox(doc, range);
+    if (!box) {
       if (shown) emit({ type: "selection", text: "" });
       shown = false;
       return;
     }
-    const range = selection.getRangeAt(0);
     const key = [text, range.startOffset, range.endOffset].join("|");
     if (!shown) picked = key;
     shown = true;
     emit({
       type: "selection",
       text,
-      box: visibleBox(doc, range),
+      box,
       ...describe?.(doc, range, key === picked),
     });
   };
+  reports.add(report);
   doc.addEventListener("selectionchange", () => {
     clearTimeout(timer);
     timer = setTimeout(report, 90);
@@ -320,9 +349,10 @@ async function pdfOutline(pdf) {
 
 async function openPDF(data, saved, options) {
   const pdf = await loadPdf(data);
-  const area = document.querySelector("#page-area");
+  const area = pageArea(options.style, false);
   const canvas = document.createElement("canvas");
   canvas.className = "pdf-page";
+  canvas.hidden = true; // until there is something on it
   area.append(canvas);
   const outline = await pdfOutline(pdf);
   let page = Math.min(Math.max(1, Number(saved?.page) || 1), pdf.numPages);
@@ -354,6 +384,7 @@ async function openPDF(data, saved, options) {
     canvas.style.width = size.width * scale + "px";
     canvas.style.height = size.height * scale + "px";
     canvas.getContext("2d").drawImage(target, 0, 0);
+    canvas.hidden = false;
     sheet.cleanup();
     const chapterIndex = outline.findLastIndex((item) => item.page <= page);
     options.onLocation({
@@ -424,7 +455,7 @@ async function readBytes(file, format) {
 
 async function openBook(file, originalFormat, saved, options) {
   const { data, format } = await readBytes(file, originalFormat);
-  const style = options.style;
+  let style = options.style;
   applyFrame(style);
   if (format === "PDF") return openPDF(data, saved, options);
   if (format === "TXT") return openText(data, saved, options);
@@ -440,7 +471,10 @@ async function openBook(file, originalFormat, saved, options) {
     }
   }
   const fixed = settings.isFixedLayout === "yes";
-  const area = document.querySelector("#page-area");
+  const scrolls = !!style.scroll;
+  // Comics and the like scroll as one long strip of pages, books by chapter.
+  const strip = scrolls && !!rendition.renderComicPage;
+  const area = pageArea(style, scrolls);
   await rendition.renderTo(area);
   await loadFont(rendition, style);
   if (!fixed) await rendition.setStyle(bookCss(style, options.key, format));
@@ -466,10 +500,47 @@ async function openBook(file, originalFormat, saved, options) {
       position: { ...position, layout },
       chapter: position.chapterTitle || "",
       chapterIndex: currentChapter(position),
-      page: Number(progress.currentPage) || 0,
-      total: Number(progress.totalPage) || 0,
+      page: scrolls && !strip ? 0 : Number(progress.currentPage) || 0,
+      total: scrolls && !strip ? 0 : Number(progress.totalPage) || 0,
       percentage: Math.min(1, Math.max(0, percentage)),
     });
+  }
+
+  const docIndex = () => Number(rendition.getPosition()?.chapterDocIndex) || 0;
+  const onward = document.createElement("button");
+  onward.id = "onward";
+  onward.addEventListener("click", () => options.onGesture({ type: "pull", dir: 1 }));
+
+  const lastDoc = () => rendition.getChapterDoc().length - 1;
+
+  /** Makes the frame as tall as its chapter. */
+  function fit() {
+    const frame = rendition.getIframe();
+    const top = area.scrollTop;
+    // The text only tells its own height in a frame that is no taller.
+    frame.height = "0px";
+    frame.height = rendition.getDocument().documentElement.scrollHeight + "px";
+    area.scrollTop = top;
+  }
+
+  /** Readies a chapter for scrolling, with the next one waiting below it. */
+  function settle() {
+    if (!scrolls || strip) return;
+    const at = docIndex();
+    onward.textContent = chapters.find((item) => item.index > at)?.label || "";
+    onward.classList.toggle("last", at >= lastDoc());
+    area.append(onward);
+    fit();
+    for (const image of rendition.getDocument().images)
+      if (!image.complete) image.addEventListener("load", fit, { once: true });
+  }
+
+  /** Goes somewhere else in the book. */
+  async function go(action) {
+    onward.remove();
+    await action();
+    settle();
+    await update();
   }
   // Pages without text (full-page images) share their position, so the page
   // number has to tell them apart.
@@ -495,10 +566,38 @@ async function openBook(file, originalFormat, saved, options) {
     update();
   });
   bindAll(rendition, options.onGesture);
+  settle();
+  if (scrolls) {
+    const rested = async () => {
+      await rendition.record();
+      await update();
+      reportSelections();
+    };
+    watchScrolling(area, () => {}, rested);
+  }
   await update();
 
   return {
+    scrolls,
     chapters: chapters.map(({ label, level }) => ({ label, level })),
+    glide: (step) => glide(area, step, style),
+    /** Past the end of a chapter, into its neighbour. */
+    async cross(step) {
+      const before = docIndex();
+      if (strip || (step < 0 ? before <= 0 : before >= lastDoc())) return false;
+      const top = area.scrollTop;
+      await go(async () => {
+        // The engine changes chapters only at the very end of one.
+        area.scrollTop = step < 0 ? 0 : area.scrollHeight;
+        await (step < 0 ? rendition.prev() : rendition.next());
+      });
+      const crossed = docIndex() !== before;
+      if (!crossed) area.scrollTop = top;
+      else if (step > 0) area.scrollTop = 0;
+      // Backwards, one arrives at the end.
+      else area.scrollTop = rendition.getIframe().clientHeight - area.clientHeight + 24;
+      return crossed;
+    },
     async turn(step) {
       const before = await signature();
       await (step < 0 ? rendition.prev() : rendition.next());
@@ -506,27 +605,23 @@ async function openBook(file, originalFormat, saved, options) {
       bindAll(rendition, options.onGesture);
       return (await signature()) !== before;
     },
-    async jump(index) {
+    jump(index) {
       const item = chapters[index];
-      await rendition.goToChapter(item.index, item.href, item.label);
-      await update();
+      return go(() => rendition.goToChapter(item.index, item.href, item.label));
     },
-    async goToPercent(fraction) {
-      await rendition.goToPercentage(fraction);
-      await update();
-    },
-    async chapterStep(step) {
-      await (step < 0 ? rendition.prevChapter() : rendition.nextChapter());
-      await update();
-    },
+    goToPercent: (fraction) => go(() => rendition.goToPercentage(fraction)),
+    chapterStep: (step) =>
+      go(() => (step < 0 ? rendition.prevChapter() : rendition.nextChapter())),
     async applyStyle(next) {
+      style = next;
       applyFrame(next);
       if (fixed) return;
       const position = rendition.getPosition();
       await loadFont(rendition, next);
       await rendition.setStyle(bookCss(next, options.key, format));
-      if (position) await rendition.goToPosition(JSON.stringify(position));
-      await update();
+      await go(async () => {
+        if (position) await rendition.goToPosition(JSON.stringify(position));
+      });
     },
     destroy() {},
   };
@@ -555,7 +650,7 @@ async function openText(data, saved, options) {
   const bytes = new Uint8Array(data);
   const charset = options.marks?.charset || detectCharset(bytes);
   const book = new TxtBook(decodeText(bytes, charset), charset, options.marks);
-  const { style } = options;
+  let { style } = options;
   const settings = renditionOptions("TXT", style, saved, charset);
   const rendition = Kookit.BookHelper.getRendition(new ArrayBuffer(0), settings, Kookit);
   rendition.parse = async () => {
@@ -565,14 +660,16 @@ async function openText(data, saved, options) {
   // position, which update() below does in a few steps.
   rendition.record = async () => {};
   await rendition.parse();
-  const area = document.querySelector("#page-area");
+  const scrolls = !!style.scroll;
+  const area = pageArea(style, scrolls);
   await rendition.renderTo(area);
   await loadFont(rendition, style);
   await rendition.setStyle(bookCss(style, options.key, "TXT"));
 
-  const scrolling = settings.readerMode === "scroll";
+  const flow = scrolls ? new Flow(area, book, () => rendition.getIframe()) : null;
   const total = Math.max(1, book.text.length);
-  const section = () => Number(rendition.getPosition()?.chapterDocIndex) || 0;
+  const section = () =>
+    flow ? book.sectionAt(topOffset()) : Number(rendition.getPosition()?.chapterDocIndex) || 0;
   const blocks = () =>
     Array.from(rendition.getDocument().querySelectorAll("[data-o]"));
 
@@ -589,7 +686,7 @@ async function openText(data, saved, options) {
 
   // Whether a box is at or past the top of what is on screen.
   const reached = (box) =>
-    !box || (scrolling ? box.bottom > area.scrollTop + 1 : box.right > 1);
+    !box || (scrolls ? box.bottom > area.scrollTop + 1 : box.right > 1);
 
   const search = (count, passed) => {
     let low = 0;
@@ -605,7 +702,7 @@ async function openText(data, saved, options) {
   /** The offset of the first character on screen. */
   function topOffset() {
     const list = blocks();
-    if (!list.length) return book.sections[section()].start;
+    if (!list.length) return book.sections[flow ? flow.from : section()].start;
     const index = Math.min(
       list.length - 1,
       search(list.length, (i) => {
@@ -630,8 +727,8 @@ async function openText(data, saved, options) {
     );
     const box = charBox(list[index], offset - Number(list[index].dataset.o));
     if (!box) return;
-    if (scrolling) {
-      area.scrollTo(0, Math.max(0, box.top - 4));
+    if (scrolls) {
+      area.scrollTo(0, Math.max(0, box.top - 14));
       return;
     }
     const doc = rendition.getDocument();
@@ -643,21 +740,31 @@ async function openText(data, saved, options) {
 
   async function show(offset, again = false) {
     const index = book.sectionAt(offset);
-    if (again || index !== section() || !blocks().length)
+    const there = flow ? flow.has(index) : index === section();
+    if (again || !there || !blocks().length) {
       await rendition.goToChapterDocIndex(index);
+      flow?.start(index);
+    }
     await reveal(offset);
+    if (flow) {
+      // With the text that follows in place, the spot can come up to the top.
+      flow.fill();
+      await reveal(offset);
+    }
     await update();
   }
 
   async function update() {
-    const progress = rendition.getChapterProgress() || {};
+    const progress = flow ? {} : rendition.getChapterProgress() || {};
     const page = Number(progress.currentPage) || 0;
     const pages = Number(progress.totalPage) || 0;
-    const index = section();
     const offset = topOffset();
+    const index = flow ? book.sectionAt(offset) : section();
     const chapterIndex = book.headingAt(offset);
     const chapter = book.headings[chapterIndex]?.title || "";
-    const ended = index === book.sections.length - 1 && page >= pages;
+    const ended = flow
+      ? flow.to === book.sections.length && flow.end <= area.scrollTop + area.clientHeight
+      : index === book.sections.length - 1 && page >= pages;
     options.onLocation({
       position: {
         offset,
@@ -741,9 +848,28 @@ async function openText(data, saved, options) {
   rendition.on("rendered", () => bindAll(rendition, options.onGesture, describe));
   await show(book.offsetOf(saved), true);
   bindAll(rendition, options.onGesture, describe);
+  if (flow) {
+    let told = 0;
+    const moved = () => {
+      flow.fill();
+      if (performance.now() - told < 200) return;
+      told = performance.now();
+      update();
+    };
+    const rested = () => {
+      flow.trim();
+      update();
+      reportSelections();
+    };
+    watchScrolling(area, moved, rested);
+  }
 
   return {
+    scrolls,
     ...publish(),
+    glide: (step) => glide(area, step, style),
+    // The text runs on from chapter to chapter; past its ends lies nothing.
+    cross: async () => false,
     async turn(step) {
       const place = () => [section(), rendition.getChapterProgress()?.currentPage].join("|");
       const before = place();
@@ -767,6 +893,7 @@ async function openText(data, saved, options) {
     },
     async applyStyle(next) {
       const offset = topOffset();
+      style = next;
       applyFrame(next);
       await loadFont(rendition, next);
       await rendition.setStyle(bookCss(next, options.key, "TXT"));

@@ -25,6 +25,11 @@ const _arcRadius = perspective * 0.5;
 const headerHeight = 84.0;
 const panelHeight = 228.0;
 
+/// On a wide screen the panel stands beside the shelf instead of under it.
+bool isWide(Size screen) => screen.width > screen.height * 1.1;
+double sidePanelWidth(Size screen) => min(340, screen.width * 0.42);
+const panelMargin = 24.0;
+
 double _smooth(double t) => t * t * (3 - 2 * t);
 double _lerp(double a, double b, double t) => a + (b - a) * t;
 double easeInOutCubic(double t) => t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2;
@@ -77,16 +82,14 @@ class Pose {
 }
 
 class ShelfGeometry {
-  ShelfGeometry(this.screen, EdgeInsets insets, List<Book> books)
-    : landscape = screen.width > screen.height * 1.1 {
+  ShelfGeometry(this.screen, EdgeInsets insets, List<Book> books) : wide = isWide(screen) {
     final top = insets.top + headerHeight;
-    final bottom = landscape
+    final bottom = wide
         ? screen.height - insets.bottom - 12
         : screen.height - insets.bottom - panelHeight;
     final left = insets.left;
-    final right = landscape
-        ? screen.width - min(380, screen.width * 0.42)
-        : screen.width - insets.right;
+    final right = screen.width - insets.right - (wide ? panelMargin + sidePanelWidth(screen) : 0);
+    end = wide ? right : screen.width;
     final bandHeight = max(120.0, bottom - top);
     base = min(bandHeight * 0.80, (right - left) * 0.54 / 0.69).clamp(150.0, 560.0);
     pull = base * 0.24;
@@ -98,7 +101,10 @@ class ShelfGeometry {
   }
 
   final Size screen;
-  final bool landscape;
+  final bool wide;
+
+  /// Where the shelf ends: the edge of the screen, or the panel beside it.
+  late final double end;
   late final double base;
 
   /// How far the focused book comes forward.

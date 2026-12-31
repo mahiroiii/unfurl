@@ -7,6 +7,7 @@ import '../look/strings.dart';
 import '../look/type.dart';
 import '../native.dart';
 import '../ui/controls.dart';
+import 'geometry.dart';
 
 String progressText(Book book) => book.finished
     ? Term.finished.text
@@ -219,20 +220,17 @@ class PanelPlace extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final insets = Native.instance.insets.value;
-      final wide = box.maxWidth > box.maxHeight * 1.1;
+      final wide = isWide(box.biggest);
       return Align(
         alignment: wide ? Alignment.centerRight : Alignment.bottomCenter,
         child: Padding(
           padding: EdgeInsets.fromLTRB(
-            wide ? 8 : insets.left + 24,
+            wide ? 0 : insets.left + panelMargin,
             0,
-            insets.right + 24,
+            insets.right + panelMargin,
             insets.bottom + (wide ? 0 : 20),
           ),
-          child: SizedBox(
-            width: wide ? (box.maxWidth * 0.42).clamp(0, 340).toDouble() : null,
-            child: child,
-          ),
+          child: SizedBox(width: wide ? sidePanelWidth(box.biggest) : null, child: child),
         ),
       );
     },

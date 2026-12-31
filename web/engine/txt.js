@@ -508,7 +508,10 @@ export class TxtBook {
         const last = Math.min(this.ends[line], to);
         if (first >= last) continue;
         const text = this.text.slice(first, last);
-        if (!isBlank(text)) html.push(`<p data-o="${first}">${escapeHtml(text)}</p>`);
+        if (isBlank(text)) continue;
+        // A line indented by wide spaces needs no indent from the style sheet.
+        const style = /^[ \t]*[^\S \t]/.test(text) ? ' style="text-indent:0 !important;"' : "";
+        html.push(`<p data-o="${first}"${style}>${escapeHtml(text)}</p>`);
       }
     };
     // Only the first section starts with text of its own before the heading.

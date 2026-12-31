@@ -76,6 +76,7 @@ class ShelfPainter extends CustomPainter {
     final open = openingId == null ? -1 : books.indexWhere((book) => book.id == openingId);
 
     if (shelf && away < 1) {
+      if (geometry.wide) canvas.saveLayer(Offset.zero & size, Paint());
       _paintFloor(canvas, 1 - away);
       final arrive = entrance.value;
       final stand = <int, Pose>{};
@@ -111,6 +112,7 @@ class ShelfPainter extends CustomPainter {
       for (final i in order) {
         _paintBook(canvas, books[i], stand[i]!, geometry.sizes[i], near: (i - at).abs() < 1.5);
       }
+      if (geometry.wide) _fadeOut(canvas, size);
     }
 
     if (open >= 0 && q > 0) {
@@ -119,6 +121,23 @@ class ShelfPainter extends CustomPainter {
       if (shelf && pose.shadow > 0.01) _paintShadow(canvas, pose, size);
       _paintOpening(canvas, books[open], pose, size, q);
     }
+  }
+
+  /// On a wide screen the row melts away before it reaches the panel.
+  void _fadeOut(Canvas canvas, Size size) {
+    const melt = 88.0;
+    canvas
+      ..drawRect(
+        Offset.zero & size,
+        Paint()
+          ..blendMode = BlendMode.dstIn
+          ..shader = ui.Gradient.linear(
+            Offset(geometry.end - melt, 0),
+            Offset(geometry.end, 0),
+            const [Color(0xff000000), Color(0x00000000)],
+          ),
+      )
+      ..restore();
   }
 
   Pose _moved(Pose pose, {double dx = 0, double dy = 0, double lean = 0, double fade = 1}) => Pose(
@@ -311,14 +330,10 @@ class ShelfPainter extends CustomPainter {
       (area) => canvas.drawImageRect(edge, _whole(edge), area, _lit(0.10, pose.fade)),
     );
     // Books on the left turn past the viewer and show a little of their back.
-    face(
-      Matrix4.rotationY(pi)..translateByDouble(0, 0, thick / 2, 1),
-      Size(width, height),
-      (area) {
-        final back = faces.back(book, number, size, pixels, tinted: tinted);
-        canvas.drawImageRect(back, _whole(back), area, _lit(0.30, pose.fade));
-      },
-    );
+    face(Matrix4.rotationY(pi)..translateByDouble(0, 0, thick / 2, 1), Size(width, height), (area) {
+      final back = faces.back(book, number, size, pixels, tinted: tinted);
+      canvas.drawImageRect(back, _whole(back), area, _lit(0.30, pose.fade));
+    });
     final spine = faces.spine(book, number, size, pixels, tinted: tinted);
     face(
       Matrix4.rotationY(-pi / 2)..translateByDouble(0, 0, width / 2, 1),

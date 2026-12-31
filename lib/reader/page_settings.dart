@@ -88,22 +88,22 @@ class PageSettingsSheet extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(22, 4, 22, 28),
       shrinkWrap: true,
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          runSpacing: 12,
-          children: [
-            for (final theme in pageThemes)
-              SizedBox(
-                width: (MediaQuery.sizeOf(context).width - 44) / 5,
-                child: _PaperSwatch(
-                  theme: theme,
-                  selected: theme.id == s.pageTheme.id,
-                  onTap: () => s.choosePageTheme(theme),
+        // Five light ones, then five dark ones.
+        for (var start = 0; start < pageThemes.length; start += 5) ...[
+          Row(
+            children: [
+              for (final theme in pageThemes.skip(start).take(5))
+                Expanded(
+                  child: _PaperSwatch(
+                    theme: theme,
+                    selected: theme.id == s.pageTheme.id,
+                    onTap: () => s.choosePageTheme(theme),
+                  ),
                 ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
         _BrightnessRow(level: brightness),
         const SizedBox(height: 4),
         Row(

@@ -198,6 +198,7 @@ class _ShelfStageState extends State<ShelfStage> with TickerProviderStateMixin {
   /// The book under a point, looking at the front ones first.
   int _bookAt(Offset point) {
     final geometry = _geometry!;
+    if (point.dx > geometry.end) return -1;
     final poses = geometry.poses(_offset.value);
     for (final i in geometry.paintOrder(poses).reversed) {
       final size = geometry.sizes[i];

@@ -23,8 +23,8 @@ body {
 
 .strip {
   position: absolute;
-  left: calc(var(--safe-left, 0px) + var(--pad-x, 26px));
-  right: calc(var(--safe-right, 0px) + var(--pad-x, 26px));
+  left: var(--pad-left, 26px);
+  right: var(--pad-right, 26px);
   height: 24px;
   display: flex;
   align-items: center;

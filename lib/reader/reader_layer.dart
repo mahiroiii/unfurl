@@ -107,6 +107,7 @@ class _ReaderLayerState extends State<ReaderLayer>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     widget.settings.removeListener(_applyWindow);
+    Toasts.instance.lift.value = 0;
     _engine
       ..onTap = null
       ..onEdge = null;
@@ -145,6 +146,7 @@ class _ReaderLayerState extends State<ReaderLayer>
     if (!widget.active) return;
     _engine.clearSelection();
     setState(() => _barsOpen = true);
+    Toasts.instance.lift.value = _BarLayer.height;
     _bars.spring(1, Springs.sheet);
     _applyWindow();
   }
@@ -152,6 +154,7 @@ class _ReaderLayerState extends State<ReaderLayer>
   void _hideBars() {
     if (!_barsOpen) return;
     setState(() => _barsOpen = false);
+    Toasts.instance.lift.value = 0;
     _bars.spring(0, Springs.sheet);
     _applyWindow();
   }
@@ -521,6 +524,9 @@ class _BarLayer extends StatelessWidget {
   final Animation<double> bars;
   final Widget topBar;
   final Widget bottomBar;
+
+  /// About how high the bottom bar is.
+  static const height = 108.0;
 
   @override
   Widget build(BuildContext context) {

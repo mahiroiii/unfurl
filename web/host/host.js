@@ -46,15 +46,16 @@ function applyLook() {
   const root = document.documentElement.style;
   root.setProperty("--paper", style.bg);
   root.setProperty("--sub", style.sub);
-  root.setProperty("--pad-x", style.padX + "px");
-  for (const side of ["top", "right", "bottom", "left"])
-    root.setProperty(`--safe-${side}`, (style.safe?.[side] || 0) + "px");
+  root.setProperty("--pad-left", style.padLeft + "px");
+  root.setProperty("--pad-right", style.padRight + "px");
+  root.setProperty("--safe-top", style.safeTop + "px");
+  root.setProperty("--safe-bottom", style.safeBottom + "px");
   paintStrips();
 }
 
 // What cannot change without laying the book out again.
-const geometry = (value) =>
-  JSON.stringify([value.padTop, value.padBottom, value.padX, value.scroll, innerWidth, innerHeight]);
+const geometry = ({ padTop, padRight, padBottom, padLeft, scroll }) =>
+  JSON.stringify([padTop, padRight, padBottom, padLeft, scroll, innerWidth, innerHeight]);
 
 // ------------------------------------------------------------------ book
 
@@ -184,7 +185,11 @@ async function instantTurn(direction) {
 function turn(direction, drag = false) {
   const target = controller;
   if (!target || !ready) return;
-  if (!native || motion === "none" || style.scroll) {
+  if (target.scrolls) {
+    if (!target.glide(direction)) cross(direction);
+    return;
+  }
+  if (!native || motion === "none") {
     instantTurn(direction);
     return;
   }
@@ -243,6 +248,13 @@ function turn(direction, drag = false) {
   });
 }
 
+/** Goes on into the next chapter, or back, where the text scrolls. */
+async function cross(direction) {
+  if (busy) return;
+  const crossed = await change((target) => target.cross(direction)).catch(() => true);
+  if (crossed === false) post("edge", { direction });
+}
+
 /**
  * Runs a change that swaps the page for another one (a jump, new chapters,
  * new type), fading from the old page to the new. Changes run one at a time.
@@ -293,13 +305,14 @@ function gesture(event) {
     return;
   }
   if (!ready) return;
-  const scrolling = !!style.scroll;
+  const scrolling = !!controller?.scrolls;
   const drags = native && motion !== "none" && !scrolling;
   if (event.type === "tap") {
     if (!scrolling && event.x < 0.3) turn(-1);
     else if (!scrolling && event.x > 0.7) turn(1);
     else post("tap", { x: event.x, y: event.y });
-  } else if (event.type === "dragstart" && drags) turn(event.dir, true);
+  } else if (event.type === "pull") cross(event.dir);
+  else if (event.type === "dragstart" && drags) turn(event.dir, true);
   else if (event.type === "swipe" && !drags && !scrolling) turn(event.dir);
 }
 
@@ -341,7 +354,7 @@ function setStyle(next) {
     checkGeometry();
     return;
   }
-  const look = ({ clock, safe, sub, ...rest }) => JSON.stringify(rest);
+  const look = ({ clock, safeTop, safeBottom, sub, ...rest }) => JSON.stringify(rest);
   if (look(before) === look(style)) return;
   clearTimeout(restyle);
   restyle = setTimeout(() => {

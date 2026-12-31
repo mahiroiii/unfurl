@@ -277,15 +277,12 @@ class Engine extends ChangeNotifier {
       'scroll': settings.scrolling,
       'padTop': insets.top.round() + 34,
       'padBottom': insets.bottom.round() + 34,
-      'padX': settings.margin,
+      'padLeft': insets.left.round() + settings.margin,
+      'padRight': insets.right.round() + settings.margin,
       'accent': theme.dark ? 'rgba(232,132,102,0.42)' : 'rgba(209,91,64,0.26)',
       'clock': settings.immersive,
-      'safe': {
-        'top': insets.top,
-        'right': insets.right,
-        'bottom': insets.bottom,
-        'left': insets.left,
-      },
+      'safeTop': insets.top,
+      'safeBottom': insets.bottom,
     };
   }
 

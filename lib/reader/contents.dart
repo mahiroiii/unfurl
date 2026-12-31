@@ -494,6 +494,7 @@ class _SimilarSheetState extends State<SimilarSheet> {
         ),
         Flexible(
           child: ListView.builder(
+            padding: EdgeInsets.zero,
             shrinkWrap: items.length < 30,
             itemExtent: 46,
             itemCount: items.length,

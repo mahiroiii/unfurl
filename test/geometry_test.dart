@@ -56,10 +56,8 @@ void main() {
     // has to be the one painted last.
     double? hit(Pose pose, BookSize size, double dx, double dz) {
       // The ray in the book's own axes.
-      (double, double) turned(double x, double z) => (
-        x * cos(pose.turn) - z * sin(pose.turn),
-        x * sin(pose.turn) + z * cos(pose.turn),
-      );
+      (double, double) turned(double x, double z) =>
+          (x * cos(pose.turn) - z * sin(pose.turn), x * sin(pose.turn) + z * cos(pose.turn));
       final (px, pz) = turned(geometry.centre - pose.x, perspective - pose.z);
       final (qx, qz) = turned(dx, dz);
       var near = 0.0;

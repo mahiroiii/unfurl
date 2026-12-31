@@ -36,6 +36,9 @@ class Toasts extends ChangeNotifier {
   static final instance = Toasts._();
   final List<_Toast> _items = [];
 
+  /// Moves the messages up, clear of something at the bottom of the screen.
+  final lift = ValueNotifier<double>(0);
+
   bool get isEmpty => _items.isEmpty;
 
   /// Shows a message. One with the same [id] is replaced in place, and with no
@@ -83,14 +86,22 @@ class ToastLayer extends StatelessWidget {
   final double bottom;
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: Native.instance.insets,
-    builder: (context, insets, child) => AnimatedPadding(
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOut,
-      padding: EdgeInsets.fromLTRB(20, 0, 20, insets.bottom + bottom),
-      child: child,
-    ),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([Native.instance.insets, Toasts.instance.lift]),
+    builder: (context, child) {
+      final insets = Native.instance.insets.value;
+      return AnimatedPadding(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+        padding: EdgeInsets.fromLTRB(
+          insets.left + 20,
+          0,
+          insets.right + 20,
+          insets.bottom + bottom + Toasts.instance.lift.value,
+        ),
+        child: child,
+      );
+    },
     child: Align(
       alignment: Alignment.bottomCenter,
       child: ListenableBuilder(

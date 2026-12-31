@@ -694,7 +694,7 @@ class _HomeState extends State<Home> with TickerProviderStateMixin, WidgetsBindi
               active: _revealed && _phase == Phase.reading,
               onClose: _closeBook,
             ),
-          ToastLayer(bottom: _phase == Phase.reading || flat ? 34 : 118),
+          ToastLayer(bottom: _phase == Phase.reading || flat || isWide(screen) ? 34 : 118),
         ],
       ),
     );

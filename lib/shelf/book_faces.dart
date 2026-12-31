@@ -172,7 +172,11 @@ void _paintSpine(Canvas canvas, Size size, Book book, int number, {required bool
   final label = TextPainter(
     text: TextSpan(
       text: '$number'.padLeft(2, '0'),
-      style: Type.title.copyWith(color: jacket.bandInk, fontSize: min(t * 0.36, h * 0.040), height: 1),
+      style: Type.title.copyWith(
+        color: jacket.bandInk,
+        fontSize: min(t * 0.36, h * 0.040),
+        height: 1,
+      ),
     ),
     textDirection: TextDirection.ltr,
   )..layout();
