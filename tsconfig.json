@@ -1,6 +1,6 @@
 {
-  // esbuild reads this file: it bundles the project's own code (web/ and
-  // koodo/, but not node_modules) as strict-mode code, the way the app was
+  // esbuild reads this file: it bundles the pages in web/ (and the files from
+  // koodo/, but not node_modules) as strict-mode code, the way they were
   // built and tested.
   "compilerOptions": {
     "alwaysStrict": true
