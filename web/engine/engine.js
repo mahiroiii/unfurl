@@ -684,9 +684,13 @@ async function openText(data, saved, options) {
     return range.getClientRects()[0] || block.getClientRects()[0];
   }
 
+  // A place gone to by scrolling comes to stand this far below the edge, clear
+  // of the fading; what is above it counts as read.
+  const lead = 14;
+
   // Whether a box is at or past the top of what is on screen.
   const reached = (box) =>
-    !box || (scrolls ? box.bottom > area.scrollTop + 1 : box.right > 1);
+    !box || (scrolls ? box.bottom > area.scrollTop + lead + 1 : box.right > 1);
 
   const search = (count, passed) => {
     let low = 0;
@@ -728,7 +732,7 @@ async function openText(data, saved, options) {
     const box = charBox(list[index], offset - Number(list[index].dataset.o));
     if (!box) return;
     if (scrolls) {
-      area.scrollTo(0, Math.max(0, box.top - 14));
+      area.scrollTo(0, Math.max(0, box.top - lead));
       return;
     }
     const doc = rendition.getDocument();
