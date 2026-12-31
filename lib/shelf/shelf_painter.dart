@@ -310,6 +310,15 @@ class ShelfPainter extends CustomPainter {
       Size(thick - 4, height - 6),
       (area) => canvas.drawImageRect(edge, _whole(edge), area, _lit(0.10, pose.fade)),
     );
+    // Books on the left turn past the viewer and show a little of their back.
+    face(
+      Matrix4.rotationY(pi)..translateByDouble(0, 0, thick / 2, 1),
+      Size(width, height),
+      (area) {
+        final back = faces.back(book, number, size, pixels, tinted: tinted);
+        canvas.drawImageRect(back, _whole(back), area, _lit(0.30, pose.fade));
+      },
+    );
     final spine = faces.spine(book, number, size, pixels, tinted: tinted);
     face(
       Matrix4.rotationY(-pi / 2)..translateByDouble(0, 0, width / 2, 1),

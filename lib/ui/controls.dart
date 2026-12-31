@@ -46,6 +46,11 @@ class _PressableState extends State<Pressable> with SingleTickerProviderStateMix
 
   bool get _enabled => widget.onTap != null || widget.onTapAt != null;
 
+  void _tap() {
+    widget.onTap?.call();
+    widget.onTapAt?.call(_point);
+  }
+
   @override
   void dispose() {
     _press.dispose();
@@ -59,6 +64,9 @@ class _PressableState extends State<Pressable> with SingleTickerProviderStateMix
     enabled: _enabled,
     selected: widget.selected,
     label: widget.label,
+    // A label says it all; what is drawn inside would only repeat it.
+    excludeSemantics: widget.label != null,
+    onTap: widget.label == null || !_enabled ? null : _tap,
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: !_enabled
@@ -69,12 +77,7 @@ class _PressableState extends State<Pressable> with SingleTickerProviderStateMix
             },
       onTapUp: !_enabled ? null : (_) => _press.spring(0, Springs.bouncy),
       onTapCancel: !_enabled ? null : () => _press.spring(0, Springs.bouncy),
-      onTap: !_enabled
-          ? null
-          : () {
-              widget.onTap?.call();
-              widget.onTapAt?.call(_point);
-            },
+      onTap: !_enabled ? null : _tap,
       onLongPress: widget.onLongPress == null
           ? null
           : () {

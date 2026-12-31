@@ -71,6 +71,17 @@ class BookFaces {
     );
   }
 
+  /// The back, which carries on from the spine as a jacket does.
+  ui.Image back(Book book, int number, BookSize size, double scale, {required bool tinted}) {
+    final key = 'b|${book.id}|$number|${size.width.round()}|$tinted|${book.coverVersion}';
+    return _picture(
+      key,
+      Size(size.width, size.height),
+      scale * 0.6,
+      (canvas, face) => _paintBack(canvas, face, _Jacket(book, number, tinted: tinted)),
+    );
+  }
+
   /// The edges of the leaves, seen from above and from the side.
   ui.Image get leaves => _picture('leaves', const Size(48, 64), 2, (canvas, size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFFF4EFE4));
@@ -87,38 +98,81 @@ class BookFaces {
   });
 }
 
+/// The colours of a spine and the back it runs on to.
+class _Jacket {
+  _Jacket(Book book, int number, {required bool tinted}) {
+    final tint = book.hasCover && book.tint != null
+        ? Color.fromARGB(255, book.tint![0], book.tint![1], book.tint![2])
+        : CoverDesign(book, number).cloth;
+    const ivory = Color(0xFFF7F4EC);
+    ground = tinted ? tint : ivory;
+    ink = _on(ground);
+    band = tinted ? ink.withValues(alpha: 0.13) : tint;
+    bandInk = tinted ? ink : _on(tint);
+    rule = (tinted ? ink : tint).withValues(alpha: 0.55);
+  }
+
+  static Color _on(Color ground) =>
+      _luminance(ground) > 0.58 ? const Color(0xFF1F1E1C) : const Color(0xFFF7F2E8);
+
+  late final Color ground;
+  late final Color ink;
+  late final Color band;
+  late final Color bandInk;
+  late final Color rule;
+
+  static Rect bandOn(Size size) =>
+      Rect.fromLTWH(0, size.height * 0.045, size.width, size.height * 0.085);
+
+  /// The ground, the band that holds the number, and the rules around it.
+  void paint(Canvas canvas, Size size) {
+    final h = size.height;
+    final area = bandOn(size);
+    canvas.drawRect(Offset.zero & size, Paint()..color = ground);
+    canvas.drawRect(area, Paint()..color = band);
+    final line = Paint()
+      ..color = rule
+      ..strokeWidth = max(0.7, h * 0.0022);
+    for (final y in [area.top - h * 0.010, area.bottom + h * 0.010, h * 0.915]) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), line);
+    }
+  }
+}
+
+void _paintBack(Canvas canvas, Size size, _Jacket jacket) {
+  jacket.paint(canvas, size);
+  // The joint beside the spine, which is on the right seen from behind.
+  final area = Offset.zero & size;
+  canvas.drawRect(
+    area,
+    Paint()
+      ..shader = ui.Gradient.linear(
+        area.centerLeft,
+        area.centerRight,
+        const [
+          Color(0x1F000000),
+          Color(0x00000000),
+          Color(0x00000000),
+          Color(0x26000000),
+          Color(0x1AFFFFFF),
+          Color(0x33000000),
+        ],
+        const [0, 0.05, 0.90, 0.955, 0.98, 1],
+      ),
+  );
+}
+
 void _paintSpine(Canvas canvas, Size size, Book book, int number, {required bool tinted}) {
   final t = size.width;
   final h = size.height;
-  final design = CoverDesign(book, number);
-  final tint = book.hasCover && book.tint != null
-      ? Color.fromARGB(255, book.tint![0], book.tint![1], book.tint![2])
-      : design.cloth;
   final area = Offset.zero & size;
-  const ivory = Color(0xFFF7F4EC);
-  final ground = tinted ? tint : ivory;
-  final ink = _luminance(ground) > 0.58 ? const Color(0xFF1F1E1C) : const Color(0xFFF7F2E8);
-  canvas.drawRect(area, Paint()..color = ground);
-
-  // A band in the colour of the cover holds the number.
-  final band = Rect.fromLTWH(0, h * 0.045, t, h * 0.085);
-  final bandColor = tinted ? ink.withValues(alpha: 0.13) : tint;
-  final bandInk = tinted
-      ? ink
-      : _luminance(tint) > 0.58
-      ? const Color(0xFF1F1E1C)
-      : const Color(0xFFF7F2E8);
-  canvas.drawRect(band, Paint()..color = bandColor);
-  final rule = Paint()
-    ..color = (tinted ? ink : tint).withValues(alpha: 0.55)
-    ..strokeWidth = max(0.7, h * 0.0022);
-  for (final y in [band.top - h * 0.010, band.bottom + h * 0.010, h * 0.915]) {
-    canvas.drawLine(Offset(0, y), Offset(t, y), rule);
-  }
+  final jacket = _Jacket(book, number, tinted: tinted)..paint(canvas, size);
+  final ink = jacket.ink;
+  final band = _Jacket.bandOn(size);
   final label = TextPainter(
     text: TextSpan(
       text: '$number'.padLeft(2, '0'),
-      style: Type.title.copyWith(color: bandInk, fontSize: min(t * 0.36, h * 0.040), height: 1),
+      style: Type.title.copyWith(color: jacket.bandInk, fontSize: min(t * 0.36, h * 0.040), height: 1),
     ),
     textDirection: TextDirection.ltr,
   )..layout();
